@@ -99,7 +99,16 @@
   },
   "careers": {
     "enabled": true,
-    "sites": []
+    "sites": [
+      {
+        "name": "BTÜ Endüstri Müh. iş ve staj ilanları",
+        "url": "https://mdbf.btu.edu.tr/tr/endustri/sayfa/detay/6337/i%CC%87s-ve-staj-i%CC%87lanlari",
+        "city": "Bursa",
+        "board": true,
+        "href_must": "/duyuru/detay/",
+        "max_links": 25
+      }
+    ]
   },
   "pages": {
     "enabled": true,
@@ -231,7 +240,13 @@
       "name": "Instagram: @buukariyermerkezi",
       "url": "https://www.instagram.com/buukariyermerkezi/",
       "kind": "instagram",
-      "note": "Uludağ Üniv. Kariyer Merkezi. Gönderi bildirimlerini aç"
+      "note": "Uludağ Üniv. Kariyer Merkezi. Gönderilerin çoğu radara KARMER sitesinden otomatik geliyor; yine de gönderi bildirimlerini aç"
+    },
+    {
+      "name": "Instagram: @bukagem.btu",
+      "url": "https://www.instagram.com/bukagem.btu/",
+      "kind": "instagram",
+      "note": "Bursa Teknik Üniv. Kariyer Merkezi (BUKAGEM). Bursa firmalarının staj ilanları. BTÜ Endüstri Müh. ilan sayfası radarda otomatik taranıyor. Gönderi bildirimlerini aç"
     },
     {
       "name": "Instagram: @mtstajprogramlari",

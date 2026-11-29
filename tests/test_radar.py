@@ -156,6 +156,9 @@ class RadarTests(unittest.TestCase):
         self.assertEqual(len(car), 1)
         self.assertEqual(car[0]["url"], "https://career.test/kariyer/staj-programi")
         self.assertEqual(radar.classify(car[0], self.prof)[0], "bursa")
+        board = radar.fetch_careers({"sites": [{"name": "Pano", "url": "https://career.test/", "board": True,
+                                                "href_must": "/yok/"}]})
+        self.assertEqual(board, [])  # href_must eşleşmeyen staj bağlantıları atlanır
 
     def test_error_redacts_query(self):
         def boom(*a, **k):

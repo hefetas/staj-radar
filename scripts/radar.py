@@ -323,12 +323,18 @@ def fetch_careers(cfg: dict) -> list[dict]:
         try:
             p = AnchorParser()
             p.feed(http_get(s["url"]))
+            start = len(out)
             for href, text in p.links:
+                if s.get("max_links") and len(out) - start >= s["max_links"]:
+                    break  # yeniden eskiye sıralı panolarda eski ilanları alma
                 if not href or href.startswith(("#", "javascript:", "mailto:")):
                     continue
+                if s.get("href_must") and s["href_must"] not in href:
+                    continue  # ilan panosu: menüdeki "Staj esasları" gibi bağlantılar ilan değil
                 if CAREER_RE.search(fold(text + " " + href)):
+                    # board: başka firmaların ilanlarını toplayan sayfa; firma adı başlıkta yazar
                     out.append(make_job(f"Kariyer: {s['name']}", text or "Staj bağlantısı",
-                                        urllib.parse.urljoin(s["url"], href), s["name"],
+                                        urllib.parse.urljoin(s["url"], href), "" if s.get("board") else s["name"],
                                         s.get("city", ""), s.get("country", "TR"), text,
                                         trusted_intern=True))
             time.sleep(PAUSE)
