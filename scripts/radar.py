@@ -593,7 +593,43 @@ def fetch_kariyer(cfg: dict) -> list[dict]:
     return list(out.values())
 
 
+KARMER_BASE = "https://karmer.uludag.edu.tr"
+
+
+def fetch_karmer(cfg: dict) -> list[dict]:
+    """Uludağ Üniv. Kariyer Merkezi (KARMER). Site bir JS uygulaması; ilanlar herkese açık
+    /api/v1/jobs JSON'undan gelir (giriş gerekmez, sadece yayındaki ilanlar döner)."""
+    rows = json.loads(http_get(cfg.get("url", f"{KARMER_BASE}/api/v1/jobs"),
+                               headers={"Accept": "application/json"}))
+    out = []
+    for r in rows:
+        if r.get("status", "live") != "live" or not r.get("id"):
+            continue
+        kind = r.get("kind") or ""
+        snippet = " · ".join(x for x in (r.get("kindLabel"), r.get("sectorLabel"),
+                                         strip_tags(r.get("qualifications") or r.get("description"))) if x)
+        out.append(make_job("UÜ Kariyer Merkezi", r.get("title") or "İlan", f"{KARMER_BASE}/ilan/{r['id']}",
+                            r.get("firmName") or "", r.get("city") or "", "TR", snippet,
+                            posted=r.get("createdAt"), deadline=r.get("deadline"),
+                            trusted_intern="staj" in kind, remote=any(k in fold(r.get("workMode")) for k in ("uzak", "remote"))))
+    # Duyurular: KARMER, Instagram (@buukariyermerkezi) gönderilerini de buraya aktarıyor (source="instagram").
+    since = (utcnow() - dt.timedelta(days=int(cfg.get("posts_days", 90)))).date().isoformat()
+    posts = json.loads(http_get(cfg.get("posts_url", f"{KARMER_BASE}/api/v1/posts?kind=duyuru"),
+                                headers={"Accept": "application/json"}))
+    for p in posts:
+        body = strip_tags(p.get("summary") or p.get("body"))
+        text = fold(f"{p.get('title')} {body}")
+        if not p.get("published", True) or (p.get("date") or "") < since or not CAREER_RE.search(text):
+            continue
+        src = "Instagram" if p.get("source") == "instagram" else "duyuru"
+        out.append(make_job(f"UÜ Kariyer Merkezi ({src})", p.get("title") or "Duyuru",
+                            f"{KARMER_BASE}/haber/{p['id']}", "", "", "TR", body,
+                            posted=p.get("date"), trusted_intern=bool(INTERN_RE.search(text))))
+    return out
+
+
 FETCHERS = {
+    "karmer": fetch_karmer,
     "youthall": fetch_youthall,
     "kariyer": fetch_kariyer,
     "arbeitnow": fetch_arbeitnow,

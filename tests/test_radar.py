@@ -707,6 +707,32 @@ class RadarTests(unittest.TestCase):
         finally:
             radar.http_get = ORIG_GET
 
+    def test_karmer_json(self):
+        rows = [{"id": "abc", "firmName": "KONFİDA", "title": "Uzun Dönemli Stajyer", "city": "Bursa",
+                 "kind": "uzun-donem-staj", "kindLabel": "Uzun dönem staj", "deadline": "2026-12-31",
+                 "qualifications": "Endüstri mühendisliği öğrencileri", "status": "live",
+                 "createdAt": "2026-11-28T08:32:56.705Z"},
+                {"id": "x", "title": "Kapalı", "status": "closed"}]
+        today = radar.utcnow().date().isoformat()
+        posts = [{"id": "p1", "title": "BSH Uzun Dönem Staj Programı Başvuruları Başladı", "body": "Başvur!",
+                  "date": today, "published": True, "source": "instagram"},
+                 {"id": "p2", "title": "Kişisel Gelişim Semineri", "body": "", "date": today, "published": True},
+                 {"id": "p3", "title": "Eski staj duyurusu", "body": "", "date": "2020-01-01", "published": True}]
+        try:
+            radar.http_get = lambda url, **k: json.dumps(posts if "/posts" in url else rows)
+            out = radar.fetch_karmer({})
+        finally:
+            radar.http_get = ORIG_GET
+        self.assertEqual(len(out), 2)  # kapalı ilan, staj geçmeyen ve eski duyuru elenir
+        p = out[1]
+        self.assertEqual((p["source"], p["url"]), ("UÜ Kariyer Merkezi (Instagram)", "https://karmer.uludag.edu.tr/haber/p1"))
+        self.assertIsNotNone(radar.score_job(p, self.prof))
+        j = out[0]
+        self.assertEqual(j["url"], "https://karmer.uludag.edu.tr/ilan/abc")
+        self.assertEqual((j["company"], j["location"], j["deadline"]), ("KONFİDA", "Bursa", "2026-12-31"))
+        self.assertTrue(j["trusted_intern"])
+        self.assertEqual(radar.score_job(j, self.prof)[2], "bursa")
+
     def test_kariyer_enabled_in_config_with_valid_city_urls(self):
         cfg = json.loads((ROOT / "config" / "sources.json").read_text(encoding="utf-8"))["kariyer"]
         self.assertTrue(cfg["enabled"])
