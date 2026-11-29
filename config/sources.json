@@ -106,7 +106,12 @@
         "city": "Bursa",
         "board": true,
         "href_must": "/duyuru/detay/",
-        "max_links": 25
+        "max_links": 25,
+        "detail": {
+          "start": "news-title",
+          "end": "news-sidebar",
+          "max_age_days": 60
+        }
       }
     ]
   },

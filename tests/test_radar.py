@@ -160,6 +160,27 @@ class RadarTests(unittest.TestCase):
                                                 "href_must": "/yok/"}]})
         self.assertEqual(board, [])  # href_must eşleşmeyen staj bağlantıları atlanır
 
+    def test_careers_board_detail_and_age(self):
+        today = radar.utcnow().date()
+        new, old = today.strftime("%d.%m.%Y"), (today - radar.dt.timedelta(days=90)).strftime("%d.%m.%Y")
+        pages = {"https://b.test/": '<a href="/duyuru/detay/2">Seger Uzun Dönem Stajyer Arıyor</a>'
+                                    '<a href="/duyuru/detay/1">Eski Stajyer Arıyor</a><a href="/duyuru/detay/0">Daha Eski Stajyer</a>',
+                 "https://b.test/duyuru/detay/2": f'<div class="news-title">Seger</div><p>Üretim planlama stajı</p>'
+                                                  f'<div class="news-sidebar"><strong>{new}</strong>',
+                 "https://b.test/duyuru/detay/1": f'<div class="news-title">x</div><div class="news-sidebar">{old}'}
+        seen = []
+        try:
+            radar.http_get = lambda url, **k: (seen.append(url), pages[url])[1]
+            out = radar.fetch_careers({"sites": [{"name": "Pano", "url": "https://b.test/", "board": True,
+                                                  "href_must": "/duyuru/detay/",
+                                                  "detail": {"start": "news-title", "end": "news-sidebar"}}]})
+        finally:
+            radar.http_get = ORIG_GET
+        self.assertEqual(len(out), 1)  # 90 günlük ilanda durur, sonrakini hiç istemez
+        self.assertNotIn("https://b.test/duyuru/detay/0", seen)
+        self.assertIn("Üretim planlama", out[0]["snippet"])
+        self.assertEqual((out[0]["posted"], out[0]["company"]), (today.isoformat(), ""))
+
     def test_error_redacts_query(self):
         def boom(*a, **k):
             raise OSError("x")

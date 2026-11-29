@@ -313,6 +313,17 @@ def fetch_rss(cfg: dict) -> list[dict]:
 CAREER_RE = re.compile(r"(?<![a-z0-9])(staj|stajyer|intern|internship|praktikum|genc yetenek|early career|kariyer baslangic)")
 
 
+def card_detail(url: str, d: dict) -> tuple[str, str | None]:
+    """İlan sayfasında d['start'] ile d['end'] arasındaki metni ve end'den sonraki ilk gg.aa.yyyy tarihini döndürür."""
+    html_text = http_get(url)
+    i = html_text.find(d["start"])
+    j = html_text.find(d["end"], i + 1) if i >= 0 else -1
+    if i < 0 or j < 0:
+        return "", None
+    m = re.search(r"(\d{2})\.(\d{2})\.(\d{4})", html_text[j:])
+    return strip_tags(html_text[i:j].split(">", 1)[-1]), (f"{m[3]}-{m[2]}-{m[1]}" if m else None)
+
+
 def fetch_careers(cfg: dict) -> list[dict]:
     """Verdiğiniz firma kariyer sayfalarında 'staj/intern' içeren bağlantıları arar."""
     sites = cfg.get("sites", [])
@@ -332,11 +343,17 @@ def fetch_careers(cfg: dict) -> list[dict]:
                 if s.get("href_must") and s["href_must"] not in href:
                     continue  # ilan panosu: menüdeki "Staj esasları" gibi bağlantılar ilan değil
                 if CAREER_RE.search(fold(text + " " + href)):
+                    url, snippet, posted = urllib.parse.urljoin(s["url"], href), text, None
+                    if s.get("detail"):  # panoda sadece başlık var: açıklamayı ve tarihi ilan sayfasından al
+                        snippet, posted = card_detail(url, s["detail"])
+                        if posted and posted < (utcnow() - dt.timedelta(days=s["detail"].get("max_age_days", 60))).date().isoformat():
+                            break  # pano yeniden eskiye sıralı: ilk eski ilandan sonrası da eski
+                        time.sleep(PAUSE)
                     # board: başka firmaların ilanlarını toplayan sayfa; firma adı başlıkta yazar
                     out.append(make_job(f"Kariyer: {s['name']}", text or "Staj bağlantısı",
-                                        urllib.parse.urljoin(s["url"], href), "" if s.get("board") else s["name"],
-                                        s.get("city", ""), s.get("country", "TR"), text,
-                                        trusted_intern=True))
+                                        url, "" if s.get("board") else s["name"],
+                                        s.get("city", ""), s.get("country", "TR"), snippet or text,
+                                        posted=posted, trusted_intern=True))
             time.sleep(PAUSE)
         except Exception as e:  # noqa: BLE001
             errors.append(f"{s.get('name')}: {e}")
