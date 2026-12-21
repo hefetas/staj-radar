@@ -154,6 +154,45 @@
     return { subject: "Staj başvurusu: " + name, body: "Merhaba,\n\n" + who + pos + "ilanınıza başvurmak istiyorum." + (words.length ? " Özellikle şu konularda kendimi geliştirmek istiyorum: " + words.join(", ") + "." : "") + (p.when ? " Uygun olduğum dönem: " + p.when + "." : "") + "\n\nÖzgeçmişim ektedir. Uygun görürseniz kısa bir görüşmeden memnuniyet duyarım." + foot };
   }
 
-  var api = { fold: fold, has: has, cityOf: cityOf, km: km, isAbroad: isAbroad, isRemote: isRemote, match: match, iso: iso, parse: parse, addDays: addDays, daysTo: daysTo, todo: todo, stats: stats, merge: merge, ics: ics, mail: mail };
+  /* ---- Instagram / LinkedIn gönderisinden ilan bilgisi ---- */
+  var MONTHS = ["ocak", "subat", "mart", "nisan", "mayis", "haziran", "temmuz", "agustos", "eylul", "ekim", "kasim", "aralik"];
+  var INTERN = /(^|[^a-z])(staj|intern|trainee)/;
+  function dates(text, today) {
+    var out = [], m, rx = /(\d{1,2})[.\/-](\d{1,2})[.\/-](20\d\d)|(\d{1,2}) (ocak|subat|mart|nisan|mayis|haziran|temmuz|agustos|eylul|ekim|kasim|aralik)(?: (20\d\d))?/g;
+    while ((m = rx.exec(text))) {
+      var d = +(m[1] || m[4]), mo = m[2] ? +m[2] : MONTHS.indexOf(m[5]) + 1, y = m[3] || m[6];
+      if (mo < 1 || mo > 12 || d < 1 || d > 31) continue;
+      var md = "-" + String(mo).padStart(2, "0") + "-" + String(d).padStart(2, "0");
+      if (!y) { y = +today.slice(0, 4); if (y + md < today) y++; }
+      out.push({ at: m.index, end: rx.lastIndex, day: y + md });
+    }
+    return out;
+  }
+  function readPost(raw, today) {
+    var text = String(raw || "").normalize("NFKC").trim(), url = (text.match(/https?:\/\/[^\s<>"]+/i) || [""])[0].replace(/[.,;:!?)]+$/, "");
+    if (/^https?:\/\/([a-z]+\.)?(instagram|linkedin)\.com\//i.test(url)) url = url.replace(/[?#].*$/, "");
+    var plain = text.replace(/https?:\/\/\S+/gi, " "), slug = "", company = "", m;
+    try { slug = decodeURIComponent(url); } catch (e) { slug = url; }
+    if ((m = slug.match(/linkedin\.com\/jobs\/view\/(.+?)-\d{6,}/i))) { m = m[1].split("-at-"); slug = m[0]; company = (m[1] || "").replace(/-/g, " "); }
+    else if ((m = slug.match(/linkedin\.com\/posts\/[^_\/]+_(.+?)-(?:activity|share|ugcpost)-/i))) slug = m[1];
+    else slug = "";
+    slug = slug.replace(/-/g, " ").trim();
+    var lines = plain.split(/\n+/).map(function (l) { return l.replace(/#[^\s#]+/g, " ").replace(/[^\p{L}\p{N}\s.,&'’()\/@:+-]/gu, " ").replace(/\s+/g, " ").replace(/^[\s.,:+-]+/, "").trim(); }).filter(Boolean);
+    var hits = lines.filter(function (l) { return INTERN.test(fold(l)); });
+    var title = hits.filter(function (l) { return l.length <= 90; })[0] || hits[0] || (INTERN.test(fold(slug)) ? slug : "") || "";
+    if (title.length > 90) title = title.slice(0, 90).replace(/\s+\S*$/, "") + "…";
+    if (!company && (m = plain.match(/(?:^|\s)@([\w.]{3,30})/))) company = m[1].replace(/[._]+/g, " ").trim();
+    // fold tek harfi iki harfe çevirebilir (ß); konumlar bu yüzden yalnızca katlanmış metinde karşılaştırılır
+    var f = fold(plain), all = dates(f, today), key = [], k = /son (basvuru|gun|tarih)|deadline|tarihine kadar|kadar basvur|apply by/g;
+    while ((m = k.exec(f))) key.push(m.index);
+    var due = all.filter(function (d) { return d.day >= today && key.some(function (i) { return i > d.at ? i - d.end < 25 : d.at - i < 60; }); })[0];
+    return {
+      url: url, title: title, company: company, city: cityOf({ location: plain + " " + slug }) || "", deadline: due ? due.day : "",
+      email: (plain.match(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/) || [""])[0], remote: /tamamen uzaktan|%100 uzaktan|fully remote|100% remote/.test(f),
+      source: /instagram\.com/i.test(url) ? "Instagram" : /linkedin\.com|lnkd\.in/i.test(url) ? "LinkedIn" : "", snippet: plain.trim().slice(0, 1500)
+    };
+  }
+
+  var api = { readPost: readPost, fold: fold, has: has, cityOf: cityOf, km: km, isAbroad: isAbroad, isRemote: isRemote, match: match, iso: iso, parse: parse, addDays: addDays, daysTo: daysTo, todo: todo, stats: stats, merge: merge, ics: ics, mail: mail };
   if (typeof module !== "undefined") module.exports = api; else root.SRCore = api;
 })(typeof self !== "undefined" ? self : this);

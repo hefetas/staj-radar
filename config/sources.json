@@ -29,6 +29,17 @@
     "posts_days": 90,
     "note": "Uludağ Üniv. Kariyer Merkezi ilanları ve duyuruları (Instagram @buukariyermerkezi gönderileri de buraya aktarılıyor). Herkese açık JSON."
   },
+  "metu": {
+    "enabled": true,
+    "url": "https://kpm.metu.edu.tr/wp-json/wp/v2/posts?categories=38&per_page=50&_fields=date,title,link,content",
+    "max_age_days": 60,
+    "note": "ODTÜ Kariyer Planlama Merkezi staj ilanları. Çoğu ülke geneline açık. Herkese açık JSON."
+  },
+  "anbean": {
+    "enabled": true,
+    "url": "https://anbeankampus.co/ilanlar/staj-ilanlari/",
+    "note": "Firmaların LinkedIn ve Instagram'da duyurduğu staj programları, son başvuru tarihiyle"
+  },
   "kariyer": {
     "enabled": true,
     "urls": [
@@ -112,6 +123,26 @@
           "end": "news-sidebar",
           "max_age_days": 60
         }
+      },
+      {
+        "name": "Dokuz Eylül Üniv. Kariyer Merkezi",
+        "url": "https://kariyer.deu.edu.tr/duyurular/",
+        "board": true,
+        "href_must": "/duyurular/"
+      },
+      {
+        "name": "Balıkesir Üniv. Kariyer Merkezi",
+        "url": "https://kariyer.balikesir.edu.tr/duyurular",
+        "board": true,
+        "href_must": "duyurular/",
+        "clean": "^\\S{3} \\d{1,2} 20\\d\\d "
+      },
+      {
+        "name": "İstanbul Medeniyet Üniv. Kariyer Merkezi",
+        "url": "https://kariyer.medeniyet.edu.tr/tr/duyurular",
+        "board": true,
+        "href_must": "/duyurular/",
+        "clean": " Duyuru Detayı$|^\\S{3} \\d{1,2} \\S+$"
       }
     ]
   },

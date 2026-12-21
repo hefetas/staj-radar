@@ -46,3 +46,15 @@ test("e-posta taslağı profil bilgisini kullanır", () => {
   const m = C.mail("ilk", J(), {}, { name: "Ada", uni: "Örnek Üniversitesi", dept: "endustri", year: "2" });
   assert.match(m.body, /Örnek Üniversitesi, Endüstri Mühendisliği 2\. sınıf öğrencisiyim/); assert.ok(!/\[/.test(m.body));
 });
+test("Instagram ve LinkedIn gönderisinden ilan bilgisi çıkar", () => {
+  const T = "2026-12-21";
+  const a = C.readPost("📢 ÜRETİM STAJYERİ ARIYORUZ!\n\n@ornek.otomotiv ailesine katıl. 1 Şubat'ta başlıyoruz.\n📍 Nilüfer/Bursa\nSon başvuru: 15 Ocak\nCV: ik@ornek.com #staj\nhttps://www.instagram.com/p/ABC123/?igsh=xyz", T);
+  assert.deepEqual([a.title, a.company, a.city, a.deadline, a.email, a.url, a.source],
+    ["ÜRETİM STAJYERİ ARIYORUZ", "ornek otomotiv", "Bursa", "2027-01-15", "ik@ornek.com", "https://www.instagram.com/p/ABC123/", "Instagram"]);
+  const b = C.readPost("https://www.linkedin.com/jobs/view/quality-intern-at-ornek-makina-4012345678?trk=x", T);
+  assert.deepEqual([b.title, b.company, b.source], ["quality intern", "ornek makina", "LinkedIn"]);
+  assert.equal(C.readPost("Başvurular 05.01.2027 tarihine kadar", T).deadline, "2027-01-05");
+  assert.equal(C.readPost("Etkinlik 5 Ocak'ta. Staj başlangıcı 1 Temmuz", T).deadline, "");
+  assert.equal(C.readPost("", T).title, "");
+  assert.equal(C.readPost("javascript:alert(1)", T).url, "");
+});

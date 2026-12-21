@@ -82,7 +82,7 @@
   function save() { if (!store("sra.doc", doc)) toast("Cihazda yer kalmadı, değişiklik kaydedilemedi."); queuePush(); }
   function setTrack(id, fields) {
     var old = doc.tracks[id] || {}, j = jobOf(id) || {};
-    doc.tracks[id] = Object.assign({}, old, { job: { title: j.title, company: j.company, location: j.location, url: j.url, deadline: j.deadline, source: j.source } }, fields, { u: Date.now() });
+    doc.tracks[id] = Object.assign({}, old, { job: { title: j.title, company: j.company, location: j.location, url: j.url, deadline: j.deadline, source: j.source, snippet: jobsById[id] ? undefined : j.snippet, tags: j.tags } }, fields, { u: Date.now() });
     save();
   }
   function setStatus(id, s, quiet) {
@@ -269,6 +269,7 @@
     var ss = select([["match", "Eşleşmeye göre"], ["new", "En yeni"], ["due", "Son tarihe göre"]], view.sort, function (v) { view.sort = v; drawJobs(list); });
     ss.setAttribute("aria-label", "Sıralama");
     box.appendChild(h("div", { class: "pair" }, cs, ss));
+    box.appendChild(btn("Instagram ve LinkedIn ilanları", openSocial, "wide"));
     feedNote(box); box.appendChild(list); drawJobs(list);
   }
   function drawJobs(box) {
@@ -324,7 +325,7 @@
       if (m) box.appendChild(h("section", { class: "why" }, signal(m.level),
         h("ul", {}, m.plus.map(function (x) { return h("li", { class: "p" }, x); }), m.minus.map(function (x) { return h("li", { class: "m" }, x); })),
         !m.plus.length && !m.minus.length ? h("p", {}, "Profilinle karşılaştıracak yeterli bilgi yok.") : null));
-      if (j.snippet) { box.appendChild(h("h3", {}, "İlandan")); box.appendChild(h("p", { class: "body" }, j.snippet + (!j.direct && j.snippet.length >= 320 ? "…" : ""))); }
+      if (j.snippet) { box.appendChild(h("h3", {}, "İlandan")); box.appendChild(h("p", { class: "body" }, j.snippet + (jobsById[id] && !j.direct && j.snippet.length >= 320 ? "…" : ""))); }
       if (j.source) box.appendChild(h("p", { class: "src" }, "Kaynak: " + j.source + (j.first_seen ? ", " + ago(j.first_seen) + " bulundu" : "")));
       box.appendChild(h("div", { class: "acts" },
         btn("E-posta taslağı", function () { openMail(id, t && t.s === "applied" ? "takip" : t && t.s === "interview" ? "tesekkur" : "ilk"); }),
@@ -447,22 +448,52 @@
           t.interview ? h("span", { class: "tag new" }, "Mülakat: " + dateTr(t.interview) + (t.interview.length > 10 ? " " + t.interview.slice(11, 16) : "")) : null,
           t.note ? h("span", { class: "tag" }, "Not var") : null))));
     });
-    box.appendChild(h("div", { class: "acts" }, btn("Başvuru ekle", openAdd, "pri"), btn("Takvime aktar", function () {
+    box.appendChild(h("div", { class: "acts" }, btn("Başvuru ekle", function () { openAdd(); }, "pri"), btn("Takvime aktar", function () {
       var r = C.ics(all, today(), new Date().toISOString().replace(/[-:]|\.\d+/g, ""));
       if (!r.count) { toast("Takvime eklenecek tarih yok"); return; }
       download("staj-radar.ics", r.text, "text/calendar"); toast(r.count + " tarih hazırlandı");
     })));
   }
-  function openAdd() {
+  /* ---------------- Instagram ve LinkedIn ---------------- */
+  var ACCOUNTS = ["ulusalstajprg", "mtstajprogramlari", "buukariyermerkezi", "bukagem.btu"];
+  function takePost(raw) {
+    var p = C.readPost(raw, today());
+    var old = p.url && Object.keys(live()).filter(function (id) { return (jobOf(id) || {}).url === p.url; })[0];
+    if (old) { toast("Bu ilan zaten takibinde"); openJob(old); return; }
+    openAdd(p);
+  }
+  function openSocial() {
+    var p = prof(), dept = p.dept && p.dept !== "diger" ? D.DEPTS[p.dept][0] : "", city = p.city || "Türkiye", enc = encodeURIComponent;
+    var link = function (label, url) { return h("a", { class: "btn", href: url, target: "_blank", rel: "noopener noreferrer" }, label); };
+    openSheet(function (box) {
+      var ta = h("textarea", { rows: 5, placeholder: "Gönderinin metnini veya bağlantısını yapıştır" });
+      box.appendChild(h("h2", {}, "Instagram ve LinkedIn"));
+      box.appendChild(h("p", { class: "lead" }, "Bu siteler otomatik taramaya izin vermiyor. Gördüğün ilanı buraya yapıştır, bilgilerini biz ayıklayıp takibine ekleyelim."));
+      box.appendChild(field("Gönderi", ta, "Instagram metni kopyalatmıyorsa ekran görüntüsü al, fotoğraftaki yazıya basılı tutup kopyala."));
+      box.appendChild(h("div", { class: "acts" }, btn("İlanı ekle", function () { if (!ta.value.trim()) { toast("Önce gönderiyi yapıştır"); return; } takePost(ta.value); }, "pri"),
+        navigator.clipboard && navigator.clipboard.readText ? btn("Panodan yapıştır", function () { navigator.clipboard.readText().then(function (v) { ta.value = v; }, function () { toast("Pano okunamadı, elle yapıştır"); }); }) : null));
+      box.appendChild(h("h3", {}, "Yeni ilanları ara"));
+      box.appendChild(h("p", { class: "lead" }, "Son bir hafta, " + (dept ? dept + " ve " : "") + city + " için."));
+      box.appendChild(h("div", { class: "acts" },
+        link("LinkedIn ilanları", "https://www.linkedin.com/jobs/search/?keywords=" + enc((dept + " staj").trim()) + "&location=" + enc(city) + "&f_TPR=r604800&sortBy=DD"),
+        link("LinkedIn gönderileri", "https://www.linkedin.com/search/results/content/?keywords=" + enc("stajyer arıyoruz " + city) + "&sortBy=%22date_posted%22&datePosted=%22past-week%22"),
+        link("Instagram gönderileri", "https://www.google.com/search?q=" + enc('site:instagram.com "stajyer" ' + city) + "&tbs=qdr:w")));
+      box.appendChild(h("h3", {}, "Takip edilecek Instagram hesapları"));
+      box.appendChild(h("div", { class: "acts" }, ACCOUNTS.map(function (a) { return link("@" + a, "https://www.instagram.com/" + a + "/"); })));
+    });
+  }
+  function openAdd(post) {
     openSheet(function (box) {
       var t = h("input", { type: "text", required: true, maxlength: 140, placeholder: "Üretim Stajyeri" }), c = h("input", { type: "text", required: true, maxlength: 120 }), l = h("input", { type: "text", maxlength: 60 }),
-        u = h("input", { type: "url", placeholder: "https://" }), dl = h("input", { type: "date" }), s = select([["saved", "Kaydet, sonra başvuracağım"], ["applied", "Başvurdum"]], "applied", function () {});
-      box.appendChild(h("h2", {}, "Başvuru ekle"));
-      box.appendChild(h("p", { class: "lead" }, "LinkedIn, okul panosu veya tanıdık üzerinden bulduğun stajı da buradan takip et."));
+        u = h("input", { type: "url", placeholder: "https://" }), dl = h("input", { type: "date" }), s = select([["saved", "Kaydet, sonra başvuracağım"], ["applied", "Başvurdum"]], post ? "saved" : "applied", function () {});
+      var got = post || {};
+      t.value = got.title || ""; c.value = got.company || ""; l.value = got.city || ""; u.value = got.url || ""; dl.value = got.deadline || "";
+      box.appendChild(h("h2", {}, post ? "Bilgileri kontrol et" : "Başvuru ekle"));
+      box.appendChild(h("p", { class: "lead" }, post ? "Gönderiden bulduklarımız dolu geldi. Yanlış veya boş olanı düzelt." : "LinkedIn, okul panosu veya tanıdık üzerinden bulduğun stajı da buradan takip et."));
       box.appendChild(h("form", { onsubmit: function (e) {
         e.preventDefault();
         var id = "elle:" + Date.now().toString(36);
-        doc.tracks[id] = { job: { title: t.value.trim(), company: c.value.trim(), location: l.value.trim(), url: safeUrl(u.value.trim()) || "", deadline: dl.value || null, source: "Kendi eklediğin" }, u: Date.now() };
+        doc.tracks[id] = { job: { title: t.value.trim(), company: c.value.trim(), location: l.value.trim(), url: safeUrl(u.value.trim()) || "", deadline: dl.value || null, source: got.source || "Kendi eklediğin", snippet: got.snippet || "", tags: got.remote ? ["uzaktan"] : [] }, contact: got.email || "", u: Date.now() };
         setStatus(id, s.value, true); view.seg = s.value; closeSheet(); toast("Eklendi");
       } }, field("Pozisyon", t), field("Firma", c), field("Şehir", l), field("Bağlantı", u), field("Son başvuru", dl), field("Durum", s), h("button", { class: "btn pri wide" }, "Ekle")));
     });
@@ -636,6 +667,9 @@
     if (Date.now() - (feed.at || 0) > 30 * 6e4) refresh(); else if (user) sync().then(soft);
   });
 
+  // Android paylaş menüsünden gelen gönderi (manifest share_target)
+  var qs = new URLSearchParams(location.search), shared = ["title", "text", "url"].map(function (k) { return qs.get(k); }).filter(Boolean).join("\n");
+  if (shared) try { history.replaceState(null, "", location.pathname + "#takip"); } catch (e) {}
   var hash = location.hash.slice(1); if (TABS.some(function (t) { return t[0] === hash; })) tab = hash;
   indexFeed(); if (feed.jobs.length) feedState = "ok";
   render();
@@ -647,6 +681,7 @@
       store("sra.owner", user.id);
     }
     return refresh();
-  }).then(function () { if (!sheet.open) { if (prof().ready || step === 0) soft(); askApplied(); } });
+  }).then(function () { if (!sheet.open) { if (prof().ready || step === 0) soft(); if (!shared) askApplied(); } });
+  if (shared && prof().ready) takePost(shared);
   if (!window.Capacitor && "serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js");
 })();

@@ -757,6 +757,39 @@ class RadarTests(unittest.TestCase):
         self.assertTrue(j["trusted_intern"])
         self.assertEqual(radar.score_job(j, self.prof)[2], "bursa")
 
+    def test_career_board_cleans_titles_and_reads_deadline(self):
+        html = ('<a href="/duyurular/a">KAS 30 2026 Örnek Üretim Stajyeri (Son Başvuru: 1 Ağustos 2099)</a>'
+                '<a href="/duyurular/b">EKİ 27 2026 Ulusal Staj Programı Başvuruları Başladı!</a><a href="/staj">Staj esasları</a>')
+        site = {"name": "K", "url": "https://k.edu.tr/duyurular", "board": True, "href_must": "/duyurular/", "clean": r"^\S{3} \d{1,2} 20\d\d "}
+        try:
+            radar.http_get = lambda url, **k: html
+            out = radar.fetch_careers({"sites": [site]})
+        finally:
+            radar.http_get = ORIG_GET
+        self.assertEqual([(j["title"], j["deadline"]) for j in out], [("Örnek Üretim Stajyeri (Son Başvuru: 1 Ağustos 2099)", "2099-08-01")])
+
+    def test_metu_json(self):
+        rows = [{"date": "2026-12-15T10:00:00", "link": "https://kpm.metu.edu.tr/x/", "title": {"rendered": "Üretim Stajyeri &#8211; Örnek"},
+                 "content": {"rendered": "<p>Kurum/Firma: Örnek A.Ş.<br />Pozisyon : Üretim Stajyeri</p><p>Lokasyon: Bursa</p><p>İlan Bitiş Tarihi: 13 Ocak 2099</p>"}},
+                {"date": "2026-12-15T10:00:00", "link": "https://kpm.metu.edu.tr/y/", "title": {"rendered": "Staj &#8211; B"}, "content": {"rendered": "<p>Metin</p>"}}]
+        try:
+            radar.http_get = lambda url, **k: json.dumps(rows)
+            a, b = radar.fetch_metu({"url": "https://kpm.metu.edu.tr/?a=1"})
+        finally:
+            radar.http_get = ORIG_GET
+        self.assertEqual((a["title"], a["company"], a["location"], a["deadline"]), ("Üretim Stajyeri", "Örnek A.Ş.", "Bursa", "2099-01-13"))
+        self.assertEqual((b["title"], b["deadline"]), ("Staj – B", None))
+        self.assertIsNotNone(radar.score_job(a, self.prof))
+
+    def test_anbean_stops_at_first_expired(self):
+        import datetime as dt
+        card = ('<div class="joblistings-jobItem"><a href="/f/{0}/" title="{0} &amp; Staj"></a><img alt="Firma logo">'
+                '<span>Tür</span> <span>Uzun Dönem Staj</span><span>Son Başvuru</span> <span>{1}</span></div>')
+        html = "".join(card.format(*x) for x in (("a", "03 Ocak"), ("b", "28 Aralık"), ("c", "13 Kasım"), ("d", "10 Ocak")))
+        out = radar.parse_anbean(html, "https://anbeankampus.co/ilanlar/staj-ilanlari/", dt.date(2026, 12, 21))
+        self.assertEqual([(j["title"], j["deadline"]) for j in out], [("a & Staj", "2027-01-03"), ("b & Staj", "2026-12-28")])
+        self.assertEqual((out[0]["company"], out[0]["url"]), ("Firma", "https://anbeankampus.co/f/a/"))
+
     def test_kariyer_enabled_in_config_with_valid_city_urls(self):
         cfg = json.loads((ROOT / "config" / "sources.json").read_text(encoding="utf-8"))["kariyer"]
         self.assertTrue(cfg["enabled"])

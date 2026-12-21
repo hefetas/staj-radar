@@ -1,5 +1,5 @@
 // Uygulama kabuğunu çevrimdışı açar. Önce ağ, olmazsa önbellek: yeni sürüm hemen gelir.
-var CACHE = "staj-radar-1";
+var CACHE = "staj-radar-2";
 var SHELL = ["./", "index.html", "app.css", "data.js", "core.js", "app.js", "vendor/supabase.js", "manifest.webmanifest", "icons/180.png", "icons/192.png", "icons/512.png", "gizlilik.html", "kosullar.html"];
 self.addEventListener("install", function (e) { e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(SHELL); }).then(function () { return self.skipWaiting(); })); });
 self.addEventListener("activate", function (e) {

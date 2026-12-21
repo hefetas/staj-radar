@@ -342,6 +342,12 @@ def fetch_careers(cfg: dict) -> list[dict]:
                     continue
                 if s.get("href_must") and s["href_must"] not in href:
                     continue  # ilan panosu: menüdeki "Staj esasları" gibi bağlantılar ilan değil
+                if s.get("clean"):
+                    text = ws(re.sub(s["clean"], "", text))
+                    if not text:
+                        continue
+                if s.get("board") and "ulusal staj programi" in fold(text):
+                    continue  # devlet programının okul içi duyurusu, ilan değil
                 if CAREER_RE.search(fold(text + " " + href)):
                     url, snippet, posted = urllib.parse.urljoin(s["url"], href), text, None
                     if s.get("detail"):  # panoda sadece başlık var: açıklamayı ve tarihi ilan sayfasından al
@@ -349,11 +355,13 @@ def fetch_careers(cfg: dict) -> list[dict]:
                         if posted and posted < (utcnow() - dt.timedelta(days=s["detail"].get("max_age_days", 60))).date().isoformat():
                             break  # pano yeniden eskiye sıralı: ilk eski ilandan sonrası da eski
                         time.sleep(PAUSE)
+                    due = tr_date(text[fold(text).find("son basvuru"):]) if "son basvuru" in fold(text) else None
                     # board: başka firmaların ilanlarını toplayan sayfa; firma adı başlıkta yazar
                     out.append(make_job(f"Kariyer: {s['name']}", text or "Staj bağlantısı",
                                         url, "" if s.get("board") else s["name"],
                                         s.get("city", ""), s.get("country", "TR"), snippet or text,
-                                        posted=posted, trusted_intern=True))
+                                        posted=posted, trusted_intern=True,
+                                        deadline=f"{due[2]}-{due[1]:02}-{due[0]:02}" if due and due[2] else None))
             time.sleep(PAUSE)
         except Exception as e:  # noqa: BLE001
             errors.append(f"{s.get('name')}: {e}")
@@ -651,8 +659,68 @@ def fetch_karmer(cfg: dict) -> list[dict]:
     return out
 
 
+TR_MONTHS = ["ocak", "subat", "mart", "nisan", "mayis", "haziran", "temmuz", "agustos", "eylul", "ekim", "kasim", "aralik"]
+
+
+def tr_date(text: str) -> tuple[int, int, int | None] | None:
+    """'13 Ocak 2027', '04.01.2027' veya yılsız '03 Ocak' -> (gün, ay, yıl)."""
+    t = fold(text)
+    if m := re.search(r"(\d{1,2})[./](\d{1,2})[./](20\d\d)", t):
+        return int(m[1]), int(m[2]), int(m[3])
+    if m := re.search(r"(\d{1,2}) (" + "|".join(TR_MONTHS) + r")(?: (20\d\d))?", t):
+        return int(m[1]), TR_MONTHS.index(m[2]) + 1, int(m[3]) if m[3] else None
+    return None
+
+
+def fetch_metu(cfg: dict) -> list[dict]:
+    """ODTÜ Kariyer Planlama Merkezi "Staj İlanları" kategorisi (WordPress'in herkese açık JSON'u)."""
+    since = (utcnow() - dt.timedelta(days=int(cfg.get("max_age_days", 60)))).strftime("%Y-%m-%dT00:00:00")
+    out = []
+    for p in json.loads(http_get(cfg["url"] + "&after=" + since, headers={"Accept": "application/json"})):
+        raw = re.sub(r"<(?:br|/p|/li|/div|/h\d)[^>]*>", "\n", p["content"]["rendered"])
+        lines = [x for x in (ws(htmllib.unescape(strip_tags(l))) for l in raw.split("\n")) if x]
+
+        def pick(pat):
+            return next((m[1].strip() for l in lines if (m := re.match(rf"(?:{pat})\s*:\s*(.+)", l, re.I))), "")
+        due = tr_date(pick(r"(?:İlan )?Bitiş Tarihi|Son Başvuru(?: Tarihi)?"))
+        title = pick("Pozisyon") or htmllib.unescape(strip_tags(p["title"]["rendered"]))
+        text = " ".join(lines)
+        out.append(make_job("ODTÜ Kariyer Merkezi", title, p["link"], pick("Kurum/Firma|Firma|Kurum"),
+                            pick("Lokasyon|Konum|Şehir|Çalışma Yeri|Yer|Location"), "TR", text, posted=p["date"][:10],
+                            deadline=f"{due[2]}-{due[1]:02}-{due[0]:02}" if due and due[2] else None, trusted_intern=True,
+                            remote=bool(re.search(r"tamamen uzaktan|uzaktan calisma modeli|fully remote", fold(text)))))
+    return out
+
+
+def parse_anbean(html_text: str, base: str, today: dt.date) -> list[dict]:
+    """Kartlar son başvuruya göre yeniden eskiye sıralı ve tarihte yıl yok: ilk geçmiş tarihte durur."""
+    out = []
+    for card in html_text.split("joblistings-jobItem")[1:]:
+        a = re.search(r'<a href="([^"]+)" title="([^"]+)"', card)
+        logo = re.search(r'alt="([^"]+) logo"', card)
+        d = re.search(r"Son Başvuru</span>\s*<span>([^<]+)", card)
+        when = tr_date(d[1]) if d else None
+        if not a or not when:
+            continue
+        due = min((dt.date(y, when[1], min(when[0], 28) if when[1] == 2 else when[0]) for y in (today.year - 1, today.year, today.year + 1)),
+                  key=lambda x: abs((x - today).days))
+        if due < today:
+            break
+        kind = re.search(r"Tür</span>\s*<span>([^<]+)", card)
+        out.append(make_job("anbean KAMPÜS", htmllib.unescape(a[2]), urllib.parse.urljoin(base, a[1]),
+                            htmllib.unescape(logo[1]) if logo else "", "", "TR", kind[1] if kind else "Staj",
+                            deadline=due.isoformat(), trusted_intern=True))
+    return out
+
+
+def fetch_anbean(cfg: dict) -> list[dict]:
+    return parse_anbean(http_get(cfg["url"]), cfg["url"], utcnow().date())
+
+
 FETCHERS = {
     "karmer": fetch_karmer,
+    "metu": fetch_metu,
+    "anbean": fetch_anbean,
     "youthall": fetch_youthall,
     "kariyer": fetch_kariyer,
     "arbeitnow": fetch_arbeitnow,

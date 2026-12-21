@@ -33,7 +33,7 @@ button { cursor: pointer; }
 #nav button[aria-current] { color: var(--pri); font-weight: 650; }
 #nav em { position: absolute; top: 2px; left: calc(50% + 7px); min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--hot); color: var(--card); font: 650 .7rem/18px system-ui, sans-serif; text-align: center; }
 
-.btn { min-height: 44px; padding: 9px 16px; border: 1px solid var(--line); border-radius: 11px; background: var(--card); font-weight: 550; }
+.btn { text-decoration: none; color: inherit; min-height: 44px; padding: 9px 16px; border: 1px solid var(--line); border-radius: 11px; background: var(--card); font-weight: 550; }
 .btn:hover { background: var(--soft); }
 .btn.pri { background: var(--pri); border-color: var(--pri); color: var(--on-pri); }
 .btn.pri:hover { filter: brightness(1.1); }
