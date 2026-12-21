@@ -10,7 +10,10 @@ Sekmeler: Bugün (Sana özel), Uzaktan, Diğer, Takip, LinkedIn, CV, Beni Tanı,
 - `docs/index.html`: yayındaki site (Pages `/docs`). `site/index.html` aynı dosyanın kopyası; birini değiştirince diğerini de eşitle.
 - `config/`: `profile.json` (puan ağırlıkları), `sources.json` (kaynaklar), `cities.json`.
 - `supabase/functions/tailor-cv`: NVIDIA ücretsiz API (build.nvidia.com) ile ilana özel İngilizce CV/ön yazı/e-posta. Supabase Edge Function, secret `NVIDIA_API_KEY`, `staj_is_allowed()` ile korunur; e-posta/telefon gönderilmeden gizlenir. Değişince Supabase'e yeniden deploy et.
-- Test: `python -I -m unittest discover -s tests`
+- `docs/app/`: çok kullanıcılı uygulama (PWA + Capacitor), derleme adımı yok. `data.js` bölümler/iller, `core.js` eşleştirme ve takip mantığı (saf işlevler), `app.js` arayüz. Kabuk dosyası eklenirse `sw.js` listesine yaz. Eski site ayrı çalışmaya devam eder.
+- `supabase/migrations/`: uygulamanın `staj_app_*` tabloları ve RPC'leri. Proje başka sitelerle ortak; `staj_` dışındaki nesnelere dokunma.
+- `mobile/YAYIN.md`: test yılı ve mağaza planı.
+- Test: `python -X utf8 -I -m unittest discover -s tests` ve `node --test tests/app.test.js`
 - Workflow'lar `docs/data` ve `.keepalive` dosyalarına otomatik commit atar; push öncesi `git pull --rebase`.
 
 ## Kod Yazım Kuralları

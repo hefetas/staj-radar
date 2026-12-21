@@ -17,10 +17,10 @@ YOUTHALL_HTML = """
 <a href="https://www.youthall.com/en/pgcareersturkey/summer-internship-2027-manufacturing-gebze-plant_117/">
  <div>P&amp;G - Summer Internship 2027…</div><div>P&amp;G logo</div>
  <div>Summer Internship 2027: Manufacturing | Gebze Plant Are you passionate about developing people…</div>
- <span>Stajyer</span> <span>16.12.2026</span> <span>Kocaeli</span></a>
+ <span>Stajyer</span> <span>16.12.2099</span> <span>Kocaeli</span></a>
 <a href="https://www.youthall.com/en/pgcareersturkey/summer-internship-2027-sales_120/">
  <div>P&amp;G - Summer Internship 2027: Sales</div><div>Summer Internship 2027: Sales Are you ready to step into FMCG sales?</div>
- <span>Stajyer</span> <span>16.12.2026</span> <span>İstanbul</span></a>
+ <span>Stajyer</span> <span>16.12.2099</span> <span>İstanbul</span></a>
 <a href="https://www.youthall.com/tr/sefine/sky-uzun-donem-staj-programi_5/">
  <div>Sefine Tersanesi - SKY Uzun Dönem Staj Programı</div> <span>Stajyer</span> <span>27.11.2026</span> <span>Yalova</span></a>
 <a href="https://www.youthall.com/tr/EskiFirma/eski-ilan_9/"><div>Eski - Production Intern</div> Stajyer 01.01.2020 Bursa</a>
@@ -80,7 +80,7 @@ class RadarTests(unittest.TestCase):
         self.assertEqual(len(jobs), 4)
         by_url = {j["url"].split("/")[-2]: j for j in jobs}
         gebze = by_url["summer-internship-2027-manufacturing-gebze-plant_117"]
-        self.assertEqual(gebze["deadline"], "2026-12-16")
+        self.assertEqual(gebze["deadline"], "2099-12-16")
         self.assertEqual(gebze["location"], "Kocaeli")
         self.assertIn("Manufacturing", gebze["title"])  # kesik etiket yerine slug'dan
         sef = by_url["sky-uzun-donem-staj-programi_5"]
@@ -90,7 +90,7 @@ class RadarTests(unittest.TestCase):
     def test_youthall_real_format(self):
         html = (
             '<a href="/en/pgcareersturkey/summer-internship-2027-manufacturing-gebze-plant_117/">'
-            "P&amp;G Summer Internship 2027: Manufacturing | Gebze Plant Are you passionate about… Stajyer 16.12.2026 Kocaeli</a>"
+            "P&amp;G Summer Internship 2027: Manufacturing | Gebze Plant Are you passionate about… Stajyer 16.12.2099 Kocaeli</a>"
             '<a href="/tr/Akcansa/ready-mix-concrete-long-term-intern-thrace_58/">'
             "Akçansa Ready-Mix Concrete Long-Term Intern - Thrace About Us As a leader… Stajyer 17.11.2026 Tekirdağ</a>"
             '<a href="/en/Commencis/commencis-cloud-camp-2027_50/">'

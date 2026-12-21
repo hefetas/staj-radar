@@ -1,0 +1,6 @@
+{
+  "appId": "com.stajradar.app",
+  "appName": "Staj Radar",
+  "webDir": "../docs/app",
+  "backgroundColor": "#f4f7f6"
+}

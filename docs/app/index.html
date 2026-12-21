@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://plaoulgdbgtpqhemfqix.supabase.co; img-src 'self' data:; object-src 'none'; base-uri 'none'">
+<meta name="robots" content="noindex">
+<meta name="description" content="Bölümüne ve şehrine uyan staj ilanlarını bul, başvurularını takip et.">
+<meta name="theme-color" content="#f4f7f6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0e1413" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-title" content="Staj Radar">
+<title>Staj Radar</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/192.png">
+<link rel="apple-touch-icon" href="icons/180.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header id="top" hidden><h1 id="title"></h1><span id="when"></span></header>
+<main id="view"></main>
+<nav id="nav" aria-label="Bölümler" hidden></nav>
+<dialog id="sheet"><div id="sheetBody"></div></dialog>
+<div id="toast" role="status" hidden></div>
+<noscript>Staj Radar'ı kullanmak için JavaScript'i aç.</noscript>
+<script src="vendor/supabase.js"></script>
+<script src="data.js"></script>
+<script src="core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
